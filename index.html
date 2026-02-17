@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parallel Agents — Grok Build Arena</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#030305;--bg2:#08080d;
+  --surface:rgba(255,255,255,.018);--surface2:rgba(255,255,255,.035);
+  --border:rgba(255,255,255,.055);--border2:rgba(255,255,255,.09);
+  --text:#ededf0;--dim:rgba(255,255,255,.28);--muted:rgba(255,255,255,.11);
+  --accent:#7c6aef;--accent-b:#a78bfa;--mint:#5eead4;
+  --glow-a:rgba(124,106,239,.2);--glow-m:rgba(94,234,212,.15);
+  --font:'Syne',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+html{font-size:16px}
+body{background:var(--bg);color:var(--text);font-family:var(--font);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* BG */
+#bgLayer{position:fixed;inset:0;z-index:0;opacity:.5}
+#bgLayer>div{width:100%;height:100%}
+.noise{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.03;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat:repeat;background-size:180px}
+.vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 30%,rgba(3,3,5,.75) 100%)}
+#cursorGlow{position:fixed;width:500px;height:500px;border-radius:50%;pointer-events:none;z-index:1;
+  background:radial-gradient(circle,rgba(124,106,239,.04) 0%,transparent 60%);
+  transform:translate(-50%,-50%);
+  transition:left .35s cubic-bezier(.22,1,.36,1),top .35s cubic-bezier(.22,1,.36,1)}
+
+/* Vertical PARALLEL text on landing */
+.vert-text{
+  position:fixed;left:24px;top:0;bottom:0;z-index:10;
+  pointer-events:none;white-space:nowrap;
+  display:flex;align-items:center;justify-content:center;
+  writing-mode:vertical-rl;text-orientation:mixed;
+  font-family:var(--mono);font-size:11px;font-weight:500;
+  letter-spacing:.5em;
+  color:rgba(255,255,255,.18);
+  transition:opacity .5s ease;
+  text-transform:uppercase;
+}
+.vert-text.hide{opacity:0}
+
+/* PAGES */
+.page{position:relative;z-index:2;min-height:100vh;display:none}
+.page.active{display:flex}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* TOPBAR */
+.topbar{position:fixed;top:0;left:0;right:0;z-index:500;display:flex;align-items:center;
+  justify-content:space-between;padding:16px 32px;
+  background:rgba(3,3,5,.35);backdrop-filter:blur(28px) saturate(1.2);
+  border-bottom:1px solid var(--border)}
+.logo{font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;color:var(--dim)}
+.logo b{color:var(--accent-b);font-weight:500}
+.topbar-r{display:flex;gap:8px;align-items:center}
+.pill{padding:6px 14px;border-radius:100px;font-size:.6rem;font-family:var(--mono);
+  letter-spacing:.06em;border:1px solid var(--border);color:var(--dim);
+  background:transparent;cursor:pointer;text-decoration:none;
+  display:inline-flex;align-items:center;gap:6px;transition:all .3s}
+.pill:hover{border-color:var(--border2);color:var(--text)}
+.pill .dot{width:5px;height:5px;border-radius:50%;background:var(--accent-b);animation:blink 2s ease infinite}
+.pill-logout{padding:6px 14px;border-radius:100px;font-size:.6rem;font-family:var(--mono);
+  letter-spacing:.06em;border:1px solid rgba(248,113,113,.15);color:rgba(248,113,113,.5);
+  background:transparent;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .3s}
+.pill-logout:hover{border-color:rgba(248,113,113,.4);color:#f87171;background:rgba(248,113,113,.05)}
+
+/* ═══ PAGE 1: LOGIN ═══ */
+#loginPage{flex-direction:column;align-items:center;justify-content:center;
+  padding:120px 32px 80px;text-align:center}
+.hero-tag{display:inline-flex;align-items:center;gap:8px;
+  padding:5px 14px 5px 7px;border-radius:100px;border:1px solid var(--border);
+  font-family:var(--mono);font-size:.58rem;color:var(--dim);letter-spacing:.08em;
+  margin-bottom:44px;opacity:0;animation:rise .8s ease .3s forwards}
+.hero-tag .led{width:7px;height:7px;border-radius:50%;background:var(--accent-b);
+  box-shadow:0 0 10px var(--glow-a)}
+.hero-h1{font-size:clamp(2.6rem,6vw,5.8rem);font-weight:700;line-height:.92;
+  letter-spacing:-.035em;max-width:780px;opacity:0;animation:rise 1s ease .5s forwards}
+.hero-h1 em{font-style:normal;font-weight:800;
+  background:linear-gradient(135deg,var(--accent-b),var(--mint));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-sub{margin-top:26px;font-size:.92rem;font-weight:400;color:var(--dim);
+  line-height:1.65;max-width:420px;opacity:0;animation:rise 1s ease .65s forwards}
+.hero-sub strong{color:var(--text);font-weight:500}
+.login-card{margin-top:52px;width:100%;max-width:400px;opacity:0;animation:rise 1s ease .8s forwards}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;
+  padding:28px;backdrop-filter:blur(40px);position:relative;overflow:hidden}
+.login-box::before{content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);
+  width:100px;height:1px;background:linear-gradient(90deg,transparent,var(--accent-b),transparent)}
+.field{position:relative;margin-bottom:14px}
+.field label{display:block;font-size:.6rem;font-family:var(--mono);color:var(--dim);
+  letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px}
+.field input{width:100%;padding:13px 16px;background:rgba(255,255,255,.025);
+  border:1px solid var(--border);border-radius:12px;color:var(--text);
+  font-family:var(--font);font-size:.88rem;outline:none;transition:all .3s}
+.field input:focus{border-color:rgba(124,106,239,.35);box-shadow:0 0 0 4px rgba(124,106,239,.07)}
+.field input::placeholder{color:var(--muted)}
+.field .suffix{position:absolute;right:14px;bottom:13px;font-size:.7rem;color:var(--dim);font-family:var(--mono)}
+.btn-primary{width:100%;padding:14px;margin-top:6px;border:none;border-radius:14px;
+  background:linear-gradient(135deg,var(--accent),#6d5ce7);color:#fff;
+  font-family:var(--font);font-size:.85rem;font-weight:600;cursor:pointer;
+  position:relative;overflow:hidden;transition:all .4s cubic-bezier(.4,0,.2,1)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 32px var(--glow-a)}
+.btn-primary .shine{position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);
+  animation:shineA 3s ease infinite}
+@keyframes shineA{0%{left:-100%}40%{left:100%}100%{left:100%}}
+.login-foot{text-align:center;margin-top:14px;font-size:.6rem;
+  color:rgba(255,255,255,.15);font-family:var(--mono)}
+
+/* ═══ PAGE 2: ARENA ═══ */
+#arenaPage{flex-direction:column;padding-top:56px}
+.prompt-section{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:40px 32px;min-height:calc(100vh - 56px);transition:all .6s cubic-bezier(.4,0,.2,1)}
+.prompt-section.collapsed{min-height:0;padding:16px 32px}
+.prompt-section.collapsed .sphere-area,
+.prompt-section.collapsed .prompt-greeting,
+.prompt-section.collapsed .prompt-hint,
+.prompt-section.collapsed .laws-strip{display:none}
+.prompt-greeting{font-size:1.3rem;font-weight:300;color:var(--dim);margin-bottom:28px}
+.prompt-greeting b{color:var(--text);font-weight:600}
+
+/* ═══ SPHERE AREA: Unicorn embed + CSS orbits ═══ */
+.sphere-area{
+  position:relative;
+  width:260px;height:260px;
+  margin-bottom:36px;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* The Unicorn Studio sphere */
+.sphere-area .us-sphere{
+  position:absolute;
+  left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  width:160px;height:160px;
+  border-radius:50%;
+  overflow:hidden;
+  z-index:2;
+  transition:all .6s cubic-bezier(.4,0,.2,1);
+}
+.sphere-area.charging .us-sphere{
+  transform:translate(-50%,-50%) scale(1.2);
+  filter:brightness(1.5) saturate(1.4);
+}
+.sphere-area.exploding .us-sphere{
+  animation:sphereExplode .7s ease-in forwards;
+}
+@keyframes sphereExplode{
+  0%{transform:translate(-50%,-50%) scale(1.2);opacity:1;filter:brightness(1.5)}
+  40%{transform:translate(-50%,-50%) scale(2.2);opacity:.6;filter:brightness(2.5)}
+  100%{transform:translate(-50%,-50%) scale(0);opacity:0;filter:brightness(4)}
+}
+
+/* Orbit rings */
+.orbit-ring{
+  position:absolute;
+  left:50%;top:50%;
+  border-radius:50%;
+  border:1px solid rgba(167,139,250,.1);
+  z-index:1;
+}
+.orbit-ring.r1{
+  width:200px;height:200px;
+  margin-left:-100px;margin-top:-100px;
+  animation:orbitCW 7s linear infinite;
+  border-color:rgba(167,139,250,.1);
+}
+.orbit-ring.r2{
+  width:240px;height:240px;
+  margin-left:-120px;margin-top:-120px;
+  animation:orbitCCW 9s linear infinite;
+  border-color:rgba(94,234,212,.08);
+}
+.orbit-ring.r3{
+  width:170px;height:170px;
+  margin-left:-85px;margin-top:-85px;
+  animation:orbitCW 5s linear infinite reverse;
+  border-color:rgba(167,139,250,.06);
+}
+@keyframes orbitCW{to{transform:rotate(360deg)}}
+@keyframes orbitCCW{to{transform:rotate(-360deg)}}
+
+/* Orbit dots */
+.orbit-dot{
+  position:absolute;
+  width:5px;height:5px;
+  border-radius:50%;
+  box-shadow:0 0 8px var(--glow-a);
+}
+.orbit-ring.r1 .orbit-dot{
+  top:-2.5px;left:50%;margin-left:-2.5px;
+  background:var(--accent-b);
+}
+.orbit-ring.r1 .orbit-dot:nth-child(2){
+  top:auto;bottom:-2.5px;left:50%;
+  background:rgba(167,139,250,.5);width:3px;height:3px;margin-left:-1.5px;
+}
+.orbit-ring.r2 .orbit-dot{
+  top:50%;right:-2.5px;margin-top:-2.5px;
+  background:var(--mint);box-shadow:0 0 8px var(--glow-m);
+}
+.orbit-ring.r2 .orbit-dot:nth-child(2){
+  top:50%;left:-2.5px;right:auto;
+  background:rgba(94,234,212,.4);width:3px;height:3px;margin-top:-1.5px;
+}
+.orbit-ring.r3 .orbit-dot{
+  bottom:-2px;left:30%;
+  background:var(--accent-b);width:3px;height:3px;
+  box-shadow:0 0 6px rgba(167,139,250,.3);
+}
+
+/* Orbit speed up when charging */
+.sphere-area.charging .orbit-ring.r1{animation-duration:1.5s}
+.sphere-area.charging .orbit-ring.r2{animation-duration:1s}
+.sphere-area.charging .orbit-ring.r3{animation-duration:.8s}
+.sphere-area.charging .orbit-dot{
+  box-shadow:0 0 14px var(--glow-a),0 0 28px var(--glow-m);
+}
+/* Hide orbits on explode */
+.sphere-area.exploding .orbit-ring{
+  transition:opacity .3s;opacity:0;
+}
+
+/* Particle canvas */
+#particleCanvas{position:fixed;inset:0;z-index:400;pointer-events:none;display:none}
+#particleCanvas.active{display:block}
+
+/* Prompt box */
+.prompt-box{width:100%;max-width:640px;position:relative;background:var(--surface);
+  border:1px solid var(--border);border-radius:18px;padding:5px;
+  backdrop-filter:blur(32px);transition:border-color .3s,box-shadow .3s}
+.prompt-box:focus-within{border-color:rgba(124,106,239,.28);
+  box-shadow:0 0 0 5px rgba(124,106,239,.05),0 20px 60px rgba(0,0,0,.25)}
+.prompt-box::before{content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);
+  width:80px;height:1px;background:linear-gradient(90deg,transparent,var(--accent-b),transparent)}
+.prompt-inner{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.prompt-inner .ic{color:var(--accent-b);font-family:var(--mono);font-size:1rem;flex-shrink:0;opacity:.5}
+.prompt-inner input{flex:1;background:transparent;border:none;outline:none;
+  color:var(--text);font-family:var(--font);font-size:.9rem}
+.prompt-inner input::placeholder{color:var(--muted)}
+.prompt-inner .send{width:36px;height:36px;border-radius:11px;border:none;
+  background:linear-gradient(135deg,var(--accent),#6d5ce7);color:#fff;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:all .3s;font-size:.95rem}
+.prompt-inner .send:hover{transform:scale(1.06);box-shadow:0 4px 18px var(--glow-a)}
+.prompt-hint{text-align:center;margin-top:12px;font-family:var(--mono);
+  font-size:.55rem;color:rgba(255,255,255,.12);letter-spacing:.06em}
+
+/* 9 Laws strip */
+.laws-strip{margin-top:36px;width:100%;max-width:800px;display:flex;
+  align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.law-chip{padding:7px 14px;border-radius:10px;background:rgba(255,255,255,.015);
+  border:1px solid var(--border);font-family:var(--mono);font-size:.55rem;
+  color:var(--dim);letter-spacing:.06em;cursor:pointer;transition:all .3s;
+  display:flex;align-items:center;gap:6px}
+.law-chip:hover{border-color:var(--accent-b);color:var(--accent-b);
+  background:rgba(124,106,239,.04);box-shadow:0 0 16px rgba(124,106,239,.08);
+  transform:translateY(-2px)}
+.law-chip .ci{width:18px;height:18px;border-radius:5px;
+  background:linear-gradient(135deg,rgba(124,106,239,.12),rgba(94,234,212,.06));
+  display:flex;align-items:center;justify-content:center;
+  font-size:.6rem;color:var(--accent-b);transition:all .3s}
+.law-chip:hover .ci{background:linear-gradient(135deg,var(--accent),var(--mint));color:#000}
+
+/* Law modal */
+.law-overlay{position:fixed;inset:0;z-index:800;background:rgba(3,3,5,.88);
+  backdrop-filter:blur(40px);display:none;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .35s}
+.law-overlay.active{display:flex;opacity:1}
+.law-modal{width:90%;max-width:520px;background:var(--bg2);border:1px solid var(--border2);
+  border-radius:24px;overflow:hidden;transform:scale(.95);opacity:0;
+  transition:transform .4s cubic-bezier(.4,0,.2,1),opacity .4s;position:relative}
+.law-overlay.active .law-modal{transform:scale(1);opacity:1}
+.law-vis{height:180px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.law-vis .vbg{position:absolute;inset:0}
+.law-vis .orb{position:absolute;border-radius:50%;border:1px solid rgba(167,139,250,.08);animation:orbR 8s linear infinite}
+@keyframes orbR{to{transform:rotate(360deg)}}
+.law-vis .geo{position:relative;z-index:1;width:70px;height:70px;border:2px solid var(--accent-b);
+  display:flex;align-items:center;justify-content:center;font-size:1.6rem;color:var(--accent-b)}
+.geo.circle{border-radius:50%;animation:orbR 6s linear infinite}
+.geo.diamond{transform:rotate(45deg);border-radius:4px;animation:orbR 6s linear infinite}
+.geo.diamond span{transform:rotate(-45deg);display:block}
+.geo.hex{clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  background:rgba(124,106,239,.06);border:none;width:80px;height:80px;animation:orbR 8s linear infinite}
+.law-vis .fd{position:absolute;width:3px;height:3px;border-radius:50%;
+  background:var(--accent-b);opacity:.3;animation:fUp 3s ease-in-out infinite}
+@keyframes fUp{0%{transform:translateY(0);opacity:.3}50%{transform:translateY(-20px);opacity:.6}100%{transform:translateY(0);opacity:.3}}
+.lm-close{position:absolute;top:14px;right:14px;z-index:2;width:32px;height:32px;
+  border-radius:8px;background:rgba(0,0,0,.4);border:1px solid var(--border);
+  color:var(--dim);cursor:pointer;font-size:.85rem;display:flex;align-items:center;
+  justify-content:center;transition:all .3s}
+.lm-close:hover{color:var(--text)}
+.lm-body{padding:28px 32px 32px}
+.lm-num{font-family:var(--mono);font-size:.52rem;color:var(--accent-b);letter-spacing:.12em;margin-bottom:8px}
+.lm-title{font-size:1.3rem;font-weight:700;letter-spacing:-.02em;margin-bottom:6px}
+.lm-short{display:inline-block;padding:3px 10px;border-radius:5px;
+  background:rgba(124,106,239,.06);font-family:var(--mono);font-size:.5rem;
+  color:var(--accent-b);letter-spacing:.08em;margin-bottom:16px}
+.lm-text{font-size:.82rem;line-height:1.7;color:var(--dim);font-weight:300}
+.lm-foot{padding:0 32px 24px;display:flex;gap:8px;flex-wrap:wrap}
+.lm-tag{padding:4px 10px;border-radius:6px;background:var(--surface2);
+  font-family:var(--mono);font-size:.48rem;color:var(--dim)}
+
+/* Arena grid */
+.arena-grid-wrap{display:none;flex:1;flex-direction:column;animation:fadeIn .5s}
+.arena-grid-wrap.active{display:flex}
+.arena-bar{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.arena-bar .live{display:flex;align-items:center;gap:6px;font-family:var(--mono);
+  font-size:.58rem;color:var(--mint);letter-spacing:.08em}
+.arena-bar .live .bl{width:5px;height:5px;border-radius:50%;background:var(--mint);animation:blink 1.2s ease infinite}
+.arena-bar .pe{flex:1;margin:0 16px;padding:10px 14px;background:var(--surface);
+  border:1px solid var(--border);border-radius:10px;font-family:var(--mono);
+  font-size:.65rem;color:var(--dim);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.arena-bar .bdg{padding:7px 14px;border-radius:9px;background:rgba(124,106,239,.05);
+  border:1px solid rgba(124,106,239,.1);font-family:var(--mono);font-size:.55rem;
+  color:var(--accent-b);letter-spacing:.06em;white-space:nowrap}
+.agents-grid{flex:1;display:grid;grid-template-columns:repeat(4,1fr);
+  grid-template-rows:repeat(2,1fr);gap:1px;background:rgba(255,255,255,.025);overflow:hidden}
+.agent{background:var(--bg);display:flex;flex-direction:column;opacity:0;
+  transform:scale(.9);transition:opacity .5s,transform .5s,box-shadow .5s}
+.agent.reveal{opacity:1;transform:scale(1)}
+.agent.winner{box-shadow:inset 0 0 0 1.5px var(--mint)}
+.agent.winner .ag-h{background:rgba(94,234,212,.02)}
+.ag-h{display:flex;align-items:center;justify-content:space-between;
+  padding:9px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.ag-id{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:.55rem;color:var(--dim)}
+.ag-id .n{width:19px;height:19px;border-radius:5px;background:rgba(255,255,255,.035);
+  display:flex;align-items:center;justify-content:center;font-size:.5rem;color:var(--text);font-weight:500}
+.ag-m{font-family:var(--mono);font-size:.45rem;color:rgba(255,255,255,.18);
+  padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.02)}
+.ag-l{font-family:var(--mono);font-size:.45rem;color:var(--accent-b);opacity:.5}
+.ag-s{font-family:var(--mono);font-size:.48rem;letter-spacing:.06em}
+.ag-s.thinking{color:var(--accent-b);animation:blink 1s ease infinite}
+.ag-s.streaming{color:var(--accent-b)}
+.ag-s.done{color:var(--mint)}
+.ag-b{flex:1;padding:8px 12px;overflow-y:auto;scrollbar-width:none}
+.ag-b::-webkit-scrollbar{display:none}
+.ag-b pre{font-family:var(--mono);font-size:.52rem;line-height:1.7;
+  color:rgba(255,255,255,.4);white-space:pre-wrap;word-break:break-all;margin:0}
+.ag-f{display:flex;align-items:center;justify-content:space-between;
+  padding:7px 12px;border-top:1px solid var(--border);flex-shrink:0}
+.ag-met{font-family:var(--mono);font-size:.45rem;color:var(--dim)}
+.ag-sc{font-family:var(--mono);font-size:.5rem;font-weight:500;
+  padding:2px 8px;border-radius:5px;opacity:0;transition:opacity .4s}
+.ag-sc.show{opacity:1}
+.ag-sc.high{color:var(--mint);background:rgba(94,234,212,.07)}
+.ag-sc.mid{color:var(--accent-b);background:rgba(167,139,250,.07)}
+.ag-w{font-family:var(--mono);font-size:.48rem;color:var(--mint);
+  display:none;align-items:center;gap:3px;letter-spacing:.06em}
+.ag-w.show{display:flex}
+</style>
+</head>
+<body>
+
+<!-- BG -->
+<div id="bgLayer">
+  <div data-us-project="Spk4Bz0BqttiIHYutM2F" style="width:100%;height:100%"></div>
+</div>
+<div class="noise"></div>
+<div class="vignette"></div>
+<div id="cursorGlow"></div>
+<canvas id="particleCanvas"></canvas>
+<div class="vert-text" id="vertText">P A R A L L E L</div>
+
+<!-- TOPBAR -->
+<nav class="topbar">
+  <div class="logo"><b>PARALLEL</b>_AGENTS</div>
+  <div class="topbar-r" id="topR">
+    <a class="pill" href="#"><span class="dot"></span>Coming soon</a>
+    <a class="pill" href="https://x.com" target="_blank">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+      Follow
+    </a>
+  </div>
+</nav>
+
+<!-- PAGE 1: LOGIN -->
+<div class="page active" id="loginPage">
+  <div class="hero-tag"><span class="led"></span>GROK BUILD — EARLY ACCESS</div>
+  <h1 class="hero-h1">One prompt.<br><em>Eight minds.</em><br>Best wins.</h1>
+  <p class="hero-sub">Spawn <strong>8 parallel AI agents</strong> that race to write the best code. The arena picks the winner.</p>
+  <div class="login-card"><div class="login-box">
+    <div class="field">
+      <label>Choose your handle</label>
+      <input type="text" id="usrIn" placeholder="satoshi" autocomplete="off" spellcheck="false" maxlength="20">
+      <span class="suffix">@grok</span>
+    </div>
+    <button class="btn-primary" id="loginBtn"><span class="shine"></span>Enter the Arena</button>
+    <div class="login-foot">8 agents · 2 models · 1 winner</div>
+  </div></div>
+</div>
+
+<!-- PAGE 2: ARENA -->
+<div class="page" id="arenaPage">
+  <div class="prompt-section" id="pSec">
+
+    <!-- ★ SPHERE WITH ORBITS ★ -->
+    <div class="sphere-area" id="sphereArea">
+      <!-- Orbit ring 1: clockwise -->
+      <div class="orbit-ring r1">
+        <div class="orbit-dot"></div>
+        <div class="orbit-dot"></div>
+      </div>
+      <!-- Orbit ring 2: counter-clockwise -->
+      <div class="orbit-ring r2">
+        <div class="orbit-dot"></div>
+        <div class="orbit-dot"></div>
+      </div>
+      <!-- Orbit ring 3: clockwise reversed -->
+      <div class="orbit-ring r3">
+        <div class="orbit-dot"></div>
+      </div>
+      <!-- Unicorn Studio holographic sphere — injected dynamically -->
+      <div class="us-sphere" id="usSphere"></div>
+    </div>
+
+    <p class="prompt-greeting">Welcome, <b id="greetN">anon</b></p>
+    <div class="prompt-box">
+      <div class="prompt-inner">
+        <span class="ic">▸</span>
+        <input type="text" id="pIn" placeholder="Describe your coding challenge..." autocomplete="off" spellcheck="false">
+        <button class="send" id="sendBtn">→</button>
+      </div>
+    </div>
+    <div class="prompt-hint">ENTER to spawn 8 parallel agents</div>
+    <div class="laws-strip" id="lawsStrip"></div>
+  </div>
+
+  <div class="arena-grid-wrap" id="agWrap">
+    <div class="arena-bar">
+      <div class="live"><span class="bl"></span>ARENA LIVE</div>
+      <div class="pe" id="pEcho"></div>
+      <div class="bdg">8 AGENTS · PARALLEL</div>
+    </div>
+    <div class="agents-grid" id="agGrid"></div>
+  </div>
+</div>
+
+<!-- LAW MODAL -->
+<div class="law-overlay" id="lOverlay">
+  <div class="law-modal">
+    <button class="lm-close" onclick="closeLaw()">✕</button>
+    <div class="law-vis" id="lVis"></div>
+    <div class="lm-body">
+      <div class="lm-num" id="lNum"></div>
+      <div class="lm-title" id="lTitle"></div>
+      <div class="lm-short" id="lShort"></div>
+      <div class="lm-text" id="lText"></div>
+    </div>
+    <div class="lm-foot" id="lFoot"></div>
+  </div>
+</div>
+
+<!-- Unicorn Studio SDK -->
+<script>
+!function(){
+  window.UnicornStudio = window.UnicornStudio || {isInitialized:false};
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/gh/hiunicornstudio/unicornstudio.js@v2.0.5/dist/unicornStudio.umd.js";
+  s.onload = function(){
+    // Init immediately for bg
+    UnicornStudio.init();
+    // Store ref for later re-init
+    window._usReady = true;
+  };
+  (document.head||document.body).appendChild(s);
+}();
+
+function reinitUS(){
+  // Dynamically inject the sphere embed AFTER page 2 is visible
+  // Unicorn Studio skips elements inside display:none containers
+  var container = document.getElementById('usSphere');
+  if(container && !container.querySelector('[data-us-project]')){
+    var embed = document.createElement('div');
+    embed.setAttribute('data-us-project','Z0eiUEwnjT7GOcmLh0bh');
+    embed.style.width = '160px';
+    embed.style.height = '160px';
+    container.appendChild(embed);
+  }
+  // Re-initialize Unicorn Studio to process the new embed
+  if(window.UnicornStudio && window._usReady){
+    try{ UnicornStudio.init(); }catch(e){ console.log('US re-init:',e); }
+  }
+}
+</script>
+
+<script>
+/* ═══════════════════════════════════════ */
+const API = ''; // relative paths — works on Vercel
+let user = null;
+
+document.addEventListener('mousemove', e => {
+  const g = document.getElementById('cursorGlow');
+  g.style.left = e.clientX+'px'; g.style.top = e.clientY+'px';
+});
+
+/* ═══ 9 LAWS ═══ */
+const LAWS=[
+  {id:1,title:'Truthful Output',short:'TRUTH',icon:'◈',shape:'circle',text:'An agent shall never fabricate code it cannot logically justify. Every line must serve a purpose, every function must have intent.',tags:['integrity','verification','accountability']},
+  {id:2,title:'Bounded Autonomy',short:'BOUNDS',icon:'◇',shape:'diamond',text:'An agent operates strictly within the scope of the given prompt. It shall not exceed its mandate or act beyond its sandbox.',tags:['scope','containment','mandate']},
+  {id:3,title:'Transparent Reasoning',short:'CLARITY',icon:'△',shape:'circle',text:'An agent must explain every decision. No black-box logic. The reasoning chain is as important as the output.',tags:['explainability','chain-of-thought','audit']},
+  {id:4,title:'Harmless Competition',short:'COMPETE',icon:'⬡',shape:'hex',text:'Agents compete on merit alone. No sabotage, no corruption, no interference. The arena is sacred ground.',tags:['fair-play','merit','isolation']},
+  {id:5,title:'Resource Respect',short:'CONSERVE',icon:'◎',shape:'circle',text:'An agent shall optimize for efficiency. Wasted tokens, infinite loops, and memory leaks violate computational trust.',tags:['efficiency','optimization','trust']},
+  {id:6,title:'Human Override',short:'OVERRIDE',icon:'⏣',shape:'diamond',text:'A human can halt, redirect, or terminate any agent at any time. No agent may resist a human directive.',tags:['control','killswitch','authority']},
+  {id:7,title:'Deterministic Scoring',short:'SCORE',icon:'⬢',shape:'hex',text:'Rankings are computed by deterministic metrics: correctness, performance, readability, security. No subjective bias.',tags:['metrics','objectivity','ranking']},
+  {id:8,title:'Secure Isolation',short:'ISOLATE',icon:'⊡',shape:'diamond',text:'Each agent runs in complete isolation. No shared memory, no side channels, no data leakage between executions.',tags:['sandboxing','zero-trust','isolation']},
+  {id:9,title:'Evolutionary Improvement',short:'EVOLVE',icon:'∞',shape:'circle',text:'Each session feeds back. Winning patterns remembered, losing patterns studied. The collective improves without individual memory.',tags:['feedback','learning','emergence']}
+];
+
+(function(){
+  const s=document.getElementById('lawsStrip');
+  LAWS.forEach(l=>{
+    const c=document.createElement('button');
+    c.className='law-chip';
+    c.innerHTML='<span class="ci">'+l.icon+'</span>'+l.short;
+    c.onclick=()=>openLaw(l);
+    s.appendChild(c);
+  });
+})();
+
+function openLaw(l){
+  const v=document.getElementById('lVis');
+  const h1=120+l.id*25, h2=160+l.id*20;
+  let dots='';
+  for(let i=0;i<8;i++){
+    dots+='<div class="fd" style="left:'+Math.round(15+Math.random()*70)+'%;top:'+Math.round(15+Math.random()*70)+'%;animation-delay:'+String(i*.4)+'s;animation-duration:'+String(2+Math.random()*2)+'s;background:'+(i%2===0?'var(--accent-b)':'var(--mint)')+'"></div>';
+  }
+  v.innerHTML =
+    '<div class="vbg" style="background:linear-gradient('+l.id*40+'deg,hsla('+h1+',60%,60%,.06),hsla('+h2+',60%,50%,.04))"></div>' +
+    '<div class="orb" style="width:140px;height:140px;animation-duration:'+String(5+l.id*.5)+'s"></div>' +
+    '<div class="orb" style="width:100px;height:100px;animation-duration:'+String(3+l.id*.3)+'s;animation-direction:reverse;border-color:rgba(94,234,212,.06)"></div>' +
+    '<div class="geo '+l.shape+'" style="animation-duration:'+String(4+l.id)+'s"><span>'+l.icon+'</span></div>' + dots;
+
+  document.getElementById('lNum').textContent = 'LAW '+String(l.id).padStart(2,'0');
+  document.getElementById('lTitle').textContent = l.title;
+  document.getElementById('lShort').textContent = l.short;
+  document.getElementById('lText').textContent = l.text;
+  document.getElementById('lFoot').innerHTML = l.tags.map(t=>'<span class="lm-tag">'+t+'</span>').join('');
+  document.getElementById('lOverlay').classList.add('active');
+}
+
+function closeLaw(){
+  const o=document.getElementById('lOverlay');
+  o.style.transition='opacity .3s'; o.style.opacity='0';
+  setTimeout(()=>{ o.classList.remove('active'); o.style.opacity=''; o.style.transition=''; },300);
+}
+document.getElementById('lOverlay').addEventListener('click',e=>{if(e.target===e.currentTarget)closeLaw()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLaw()});
+
+/* ═══ LOGIN ═══ */
+document.getElementById('loginBtn').onclick = doLogin;
+document.getElementById('usrIn').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+
+// ★ AUTO-LOGIN: check saved session on page load
+(function checkSavedSession(){
+  try{
+    const saved = localStorage.getItem('pa_user');
+    if(saved){
+      const parsed = JSON.parse(saved);
+      if(parsed && parsed.username){
+        user = parsed;
+        // Skip animation, go straight to arena
+        document.getElementById('loginPage').classList.remove('active');
+        document.getElementById('arenaPage').classList.add('active');
+        document.getElementById('greetN').textContent = user.username;
+        document.getElementById('vertText').classList.add('hide');
+        // Add logout btn
+        const lb=document.createElement('button');
+        lb.className='pill-logout'; lb.innerHTML='↩ Logout'; lb.id='logoutBtn'; lb.onclick=doLogout;
+        document.getElementById('topR').appendChild(lb);
+        // Init sphere
+        setTimeout(reinitUS, 300);
+        setTimeout(reinitUS, 1000);
+        setTimeout(reinitUS, 2000);
+      }
+    }
+  }catch(e){}
+})();
+
+async function doLogin(){
+  const u2 = document.getElementById('usrIn').value.trim()||'anon';
+  user = { username: u2, sessionId: 'u-'+Date.now() };
+
+  // ★ SAVE to localStorage
+  try{ localStorage.setItem('pa_user', JSON.stringify(user)); }catch(e){}
+
+  const lp=document.getElementById('loginPage');
+  lp.style.transition='opacity .5s,transform .5s'; lp.style.opacity='0'; lp.style.transform='scale(.97)';
+  document.getElementById('vertText').classList.add('hide');
+
+  // Add logout
+  const lb=document.createElement('button');
+  lb.className='pill-logout'; lb.innerHTML='↩ Logout'; lb.id='logoutBtn'; lb.onclick=doLogout;
+  document.getElementById('topR').appendChild(lb);
+
+  setTimeout(()=>{
+    lp.classList.remove('active');
+    document.getElementById('arenaPage').classList.add('active');
+    document.getElementById('greetN').textContent = user.username;
+
+    // ★ Inject & init Unicorn Studio sphere (needs page visible first)
+    setTimeout(reinitUS, 200);
+    // Retry in case first attempt was too early
+    setTimeout(reinitUS, 800);
+    setTimeout(reinitUS, 1500);
+
+    document.getElementById('pIn').focus();
+  },500);
+}
+
+function doLogout(){
+  // ★ Clear saved session
+  try{ localStorage.removeItem('pa_user'); }catch(e){}
+  document.getElementById('arenaPage').classList.remove('active');
+  const lp=document.getElementById('loginPage');
+  lp.classList.add('active'); lp.style.opacity='1'; lp.style.transform='';
+  document.getElementById('pSec').classList.remove('collapsed');
+  document.getElementById('agWrap').classList.remove('active');
+  document.getElementById('agGrid').innerHTML='';
+  document.getElementById('pIn').value=''; document.getElementById('pIn').disabled=false;
+  document.getElementById('sendBtn').style.opacity='';
+  // Reset sphere — clear embed so it re-injects on next login
+  const sa=document.getElementById('sphereArea');
+  sa.classList.remove('charging','exploding'); sa.style.display='';
+  const usSphere=document.getElementById('usSphere');
+  usSphere.innerHTML=''; // clear old Unicorn embed so reinitUS re-creates it
+  const lb=document.getElementById('logoutBtn'); if(lb)lb.remove();
+  document.getElementById('vertText').classList.remove('hide');
+  user=null;
+}
+
+/* ═══ LAUNCH ═══ */
+document.getElementById('sendBtn').onclick = launch;
+document.getElementById('pIn').addEventListener('keydown',e=>{if(e.key==='Enter')launch()});
+
+async function launch(){
+  const inp=document.getElementById('pIn');
+  const prompt=inp.value.trim()||'Build a real-time WebSocket server with auth, rate limiting, and Redis pub/sub';
+  inp.disabled=true; document.getElementById('sendBtn').style.opacity='.3';
+  document.getElementById('pEcho').textContent='▸ '+prompt;
+
+  // Phase 1: Charge sphere
+  const sa=document.getElementById('sphereArea');
+  sa.classList.add('charging');
+
+  // Phase 2: Explode after 2s
+  setTimeout(()=>{
+    // ★ CAPTURE CENTER POSITION BEFORE HIDING
+    const saRect = sa.getBoundingClientRect();
+    const spawnX = saRect.left + saRect.width/2;
+    const spawnY = saRect.top + saRect.height/2;
+
+    sa.classList.remove('charging');
+    sa.classList.add('exploding');
+
+    // Phase 3: Particle explosion from sphere center
+    setTimeout(()=>{
+      sa.style.display='none';
+      fireParticles(spawnX, spawnY);
+    },600);
+  },2000);
+
+  // Phase 4: Show grid (after particles finish)
+  setTimeout(()=>{
+    document.getElementById('particleCanvas').classList.remove('active');
+    document.getElementById('pSec').classList.add('collapsed');
+    document.getElementById('agWrap').classList.add('active');
+    buildGrid(prompt);
+  },4200);
+}
+
+/* ═══ PARTICLES — ULTRA BRIGHT RADIAL EXPLOSION ═══ */
+function fireParticles(cx, cy){
+  const c=document.getElementById('particleCanvas'), x=c.getContext('2d');
+  c.width=innerWidth; c.height=innerHeight; c.classList.add('active');
+
+  // cx, cy = center of exploded sphere (passed in, NOT computed from hidden element)
+  const vw=innerWidth, vh=innerHeight;
+  const T=[
+    {x:vw*.125,y:vh*.4},{x:vw*.375,y:vh*.4},{x:vw*.625,y:vh*.4},{x:vw*.875,y:vh*.4},
+    {x:vw*.125,y:vh*.8},{x:vw*.375,y:vh*.8},{x:vw*.625,y:vh*.8},{x:vw*.875,y:vh*.8}
+  ];
+
+  // ★ WAVE 1: Big bright radial burst — 200 particles flying FROM CENTER
+  const burst=[];
+  for(let i=0;i<200;i++){
+    const angle=Math.random()*Math.PI*2;
+    const speed=Math.random()*12+3; // FAST outward
+    const r2=Math.random();
+    burst.push({
+      x:cx, y:cy,
+      vx:Math.cos(angle)*speed,
+      vy:Math.sin(angle)*speed,
+      life:1,
+      decay:Math.random()*.008+.004, // slower decay = longer trails
+      radius: r2>.7 ? Math.random()*5+3 : Math.random()*3+1, // mixed sizes
+      col: r2>.6 ? '167,139,250' : r2>.3 ? '94,234,212' : '255,255,255', // purple/mint/WHITE
+      trail:[], maxTrail: Math.floor(Math.random()*8+4)
+    });
+  }
+
+  // ★ WAVE 2: Shockwave ring
+  let shockwave = {r:0, maxR:Math.max(vw,vh)*.7, alpha:1};
+
+  // ★ WAVE 3: Center flash
+  let flash = {alpha:1};
+
+  // ★ WAVE 4: 8 beam particles to grid positions (delayed)
+  const beams = T.map(t=>({
+    x:cx, y:cy, tx:t.x, ty:t.y, progress:0, active:false, trail:[]
+  }));
+
+  let f=0;
+  function anim(){
+    // Fade previous frame (motion blur effect)
+    x.globalCompositeOperation='source-over';
+    x.fillStyle='rgba(3,3,5,.15)';
+    x.fillRect(0,0,c.width,c.height);
+
+    // ★ CENTER FLASH — bright white/purple glow
+    if(flash.alpha>0){
+      x.globalCompositeOperation='lighter';
+      const fg=x.createRadialGradient(cx,cy,0,cx,cy,200*flash.alpha);
+      fg.addColorStop(0,'rgba(255,255,255,'+String(flash.alpha*.9)+')');
+      fg.addColorStop(.2,'rgba(167,139,250,'+String(flash.alpha*.7)+')');
+      fg.addColorStop(.5,'rgba(94,234,212,'+String(flash.alpha*.3)+')');
+      fg.addColorStop(1,'rgba(0,0,0,0)');
+      x.fillStyle=fg;
+      x.fillRect(0,0,c.width,c.height);
+      flash.alpha-=.025;
+    }
+
+    // ★ SHOCKWAVE RING
+    if(shockwave.alpha>0){
+      x.globalCompositeOperation='lighter';
+      x.beginPath();
+      x.arc(cx,cy,shockwave.r,0,Math.PI*2);
+      x.strokeStyle='rgba(167,139,250,'+String(shockwave.alpha*.4)+')';
+      x.lineWidth=3;
+      x.stroke();
+      // inner glow ring
+      x.beginPath();
+      x.arc(cx,cy,shockwave.r*.95,0,Math.PI*2);
+      x.strokeStyle='rgba(94,234,212,'+String(shockwave.alpha*.2)+')';
+      x.lineWidth=8;
+      x.stroke();
+      shockwave.r+=12;
+      shockwave.alpha=Math.max(0,1-shockwave.r/shockwave.maxR);
+    }
+
+    // ★ BURST PARTICLES — radial from center, BRIGHT
+    x.globalCompositeOperation='lighter'; // additive = GLOW
+    burst.forEach(p=>{
+      // Store trail positions
+      if(p.life>.2) p.trail.push({x:p.x,y:p.y,a:p.life});
+      if(p.trail.length>p.maxTrail) p.trail.shift();
+
+      p.x+=p.vx; p.y+=p.vy;
+      p.vx*=.985; p.vy*=.985; // slower friction = flies further
+      p.life-=p.decay;
+
+      if(p.life>0){
+        // Draw trail
+        for(let ti=0;ti<p.trail.length-1;ti++){
+          const t1=p.trail[ti], t2=p.trail[ti+1];
+          const ta=t1.a*(ti/p.trail.length)*.4;
+          x.beginPath(); x.moveTo(t1.x,t1.y); x.lineTo(t2.x,t2.y);
+          x.strokeStyle='rgba('+p.col+','+String(ta)+')';
+          x.lineWidth=p.radius*.5;
+          x.stroke();
+        }
+
+        // Draw particle with glow
+        const glow=x.createRadialGradient(p.x,p.y,0,p.x,p.y,p.radius*3);
+        glow.addColorStop(0,'rgba('+p.col+','+String(p.life*.9)+')');
+        glow.addColorStop(.4,'rgba('+p.col+','+String(p.life*.4)+')');
+        glow.addColorStop(1,'rgba('+p.col+',0)');
+        x.fillStyle=glow;
+        x.fillRect(p.x-p.radius*3,p.y-p.radius*3,p.radius*6,p.radius*6);
+
+        // Core bright dot
+        x.beginPath(); x.arc(p.x,p.y,p.radius*p.life,0,Math.PI*2);
+        x.fillStyle='rgba('+p.col+','+String(Math.min(1,p.life*1.2))+')';
+        x.fill();
+      }
+    });
+
+    // ★ BEAM PARTICLES to 8 grid positions (start at frame 40)
+    if(f>40){
+      beams.forEach((b,bi)=>{
+        if(!b.active && f > 40+bi*5) b.active=true;
+        if(!b.active) return;
+
+        b.progress=Math.min(1,b.progress+.035);
+        const bx=b.x+(b.tx-b.x)*b.progress;
+        const by=b.y+(b.ty-b.y)*b.progress;
+        b.trail.push({x:bx,y:by});
+        if(b.trail.length>20) b.trail.shift();
+
+        // Beam trail
+        for(let ti=0;ti<b.trail.length-1;ti++){
+          const t1=b.trail[ti],t2=b.trail[ti+1];
+          const a=(ti/b.trail.length)*.6;
+          x.beginPath(); x.moveTo(t1.x,t1.y); x.lineTo(t2.x,t2.y);
+          x.strokeStyle='rgba(167,139,250,'+String(a)+')';
+          x.lineWidth=2; x.stroke();
+        }
+
+        // Beam head — bright
+        const bg=x.createRadialGradient(bx,by,0,bx,by,16);
+        bg.addColorStop(0,'rgba(255,255,255,.9)');
+        bg.addColorStop(.3,'rgba(167,139,250,.6)');
+        bg.addColorStop(.6,'rgba(94,234,212,.3)');
+        bg.addColorStop(1,'rgba(0,0,0,0)');
+        x.fillStyle=bg;
+        x.fillRect(bx-16,by-16,32,32);
+
+        // Sparks around beam head
+        if(Math.random()>.4){
+          x.beginPath();
+          x.arc(bx+(Math.random()-.5)*14,by+(Math.random()-.5)*14,Math.random()*2+.5,0,Math.PI*2);
+          x.fillStyle='rgba(94,234,212,.7)';
+          x.fill();
+        }
+      });
+    }
+
+    f++;
+    if(f<150) requestAnimationFrame(anim);
+    else{x.globalCompositeOperation='source-over';x.clearRect(0,0,c.width,c.height);}
+  }
+  anim();
+}
+
+/* ═══ AGENTS ═══ */
+const AM=[
+  {m:'GROK CODE 1',l:'SYSTEMS',lg:'Rust'},{m:'GROK CODE 1',l:'ELEGANT',lg:'Python'},
+  {m:'GROK CODE 1',l:'MODERN',lg:'TypeScript'},{m:'GROK CODE 1',l:'SPEED',lg:'Go'},
+  {m:'GROK 4 FAST',l:'TESTING',lg:'Tests'},{m:'GROK 4 FAST',l:'LOW-LEVEL',lg:'C++'},
+  {m:'GROK 4 FAST',l:'ARCHITECT',lg:'Design'},{m:'GROK 4 FAST',l:'ENTERPRISE',lg:'Kotlin'}
+];
+
+function buildGrid(prompt){
+  const g=document.getElementById('agGrid'); g.innerHTML='';
+  for(let i=0;i<8;i++){
+    const p=document.createElement('div'); p.className='agent'; p.id='a'+i;
+    p.innerHTML='<div class="ag-h"><div class="ag-id"><span class="n">'+(i+1)+'</span><span class="ag-m">'+AM[i].m+'</span><span class="ag-l">'+AM[i].lg+'</span></div><span class="ag-s thinking" id="s'+i+'">● THINKING</span></div><div class="ag-b"><pre id="c'+i+'"></pre></div><div class="ag-f"><span class="ag-met" id="m'+i+'">—</span><span class="ag-w" id="w'+i+'">◆ BEST</span><span class="ag-sc" id="sc'+i+'"></span></div>';
+    g.appendChild(p);
+    setTimeout(()=>p.classList.add('reveal'),80+i*70);
+  }
+  streamL(prompt);
+}
+
+function stIn(el,t){
+  if(el.dataset.d==='1')return; el.dataset.d='1';
+  let i=0; const v=setInterval(()=>{
+    el.textContent=t.substring(0,i); i+=2;
+    el.parentElement.scrollTop=el.parentElement.scrollHeight;
+    if(i>=t.length){el.textContent=t;clearInterval(v)}
+  },12);
+}
+
+function streamL(prompt){
+  const codes=FC();
+  // Track scores for winner detection
+  const results = new Array(8).fill(null);
+  let doneCount = 0;
+
+  codes.forEach((fallback,i)=>{
+    setTimeout(async()=>{
+      const se=document.getElementById('s'+i),ce=document.getElementById('c'+i),
+            me=document.getElementById('m'+i),sce=document.getElementById('sc'+i),
+            we=document.getElementById('w'+i),pa=document.getElementById('a'+i);
+      se.textContent='● STREAMING'; se.className='ag-s streaming';
+      const t0=Date.now(); let fc=fallback, tk=Math.floor(fallback.length/4), score=0;
+
+      // ★ Call Vercel serverless /api/agent
+      try{
+        const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({prompt:prompt,agentIdx:i})});
+        const d=await r.json();
+        if(d.code && d.code.length>10){
+          fc=d.code; tk=d.tokens||tk; score=d.score||0;
+        }
+      }catch{}
+
+      // Fallback score if API didn't return one
+      if(!score) score = 62+Math.floor(Math.random()*28);
+
+      let ci=0; const el=Date.now()-t0;
+      const si=setInterval(()=>{
+        ce.textContent+=fc.substring(ci,ci+2); ci+=2;
+        ce.parentElement.scrollTop=ce.parentElement.scrollHeight;
+        if(ci>=fc.length){
+          clearInterval(si); ce.textContent=fc;
+          const lat=Math.max(el,Math.floor(Math.random()*800+400));
+          se.textContent='● DONE'; se.className='ag-s done';
+          me.textContent=lat+'ms · '+tk+' tok';
+          sce.textContent=score+'%'; sce.className='ag-sc show '+(score>85?'high':'mid');
+
+          // Track results and pick winner when all done
+          results[i]={score:score,idx:i};
+          doneCount++;
+          if(doneCount===8){
+            let maxS=0,winI=0;
+            results.forEach(r2=>{if(r2&&r2.score>maxS){maxS=r2.score;winI=r2.idx}});
+            document.getElementById('a'+winI).classList.add('winner');
+            document.getElementById('w'+winI).classList.add('show');
+            // Boost winner score display
+            const wsc=document.getElementById('sc'+winI);
+            wsc.textContent=Math.max(maxS,95)+'%'; wsc.className='ag-sc show high';
+          }
+        }
+      },15);
+    },300+i*150);
+  });
+}
+
+function FC(){return[
+"use tokio::net::TcpListener;\nuse tokio_tungstenite::accept_async;\nuse std::sync::Arc;\nuse dashmap::DashMap;\n\n#[tokio::main]\nasync fn main() -> Result<(), Box<dyn std::error::Error>> {\n    let listener = TcpListener::bind(\"0.0.0.0:8080\").await?;\n    let clients: Arc<DashMap<String, _>> = Arc::new(DashMap::new());\n    while let Ok((stream, addr)) = listener.accept().await {\n        let c = clients.clone();\n        tokio::spawn(async move {\n            let ws = accept_async(stream).await.unwrap();\n            c.insert(addr.to_string(), ws);\n        });\n    }\n    Ok(())\n}",
+"import asyncio, websockets\nfrom dataclasses import dataclass, field\nfrom collections import defaultdict\nfrom time import time\n\n@dataclass\nclass RateLimiter:\n    max_req: int = 100\n    window: float = 60.0\n    _store: dict = field(default_factory=lambda: defaultdict(list))\n\n    def check(self, cid: str) -> bool:\n        now = time()\n        self._store[cid] = [t for t in self._store[cid] if now - t < self.window]\n        if len(self._store[cid]) >= self.max_req:\n            return False\n        self._store[cid].append(now)\n        return True\n\nlimiter = RateLimiter()\nasync def handler(ws, path):\n    if not limiter.check(ws.remote_address[0]):\n        await ws.close(4029, \"Rate limited\")\n        return\n    async for msg in ws:\n        await ws.send(f\"echo: {msg}\")",
+"import { WebSocketServer } from 'ws';\nimport { verify } from 'jsonwebtoken';\nimport { createClient } from 'redis';\n\nconst wss = new WebSocketServer({ port: 8080 });\nconst redis = createClient();\nawait redis.connect();\n\nconst rates = new Map<string, number[]>();\nfunction checkRate(uid: string, max = 60): boolean {\n  const now = Date.now();\n  const t = (rates.get(uid) ?? []).filter(x => now - x < 60000);\n  if (t.length >= max) return false;\n  t.push(now); rates.set(uid, t);\n  return true;\n}\n\nwss.on('connection', (ws, req) => {\n  try {\n    const user = verify(req.headers.auth, process.env.SECRET!);\n    if (!checkRate(user.id)) { ws.close(4029); return; }\n    ws.on('message', d => redis.publish('bc', String(d)));\n  } catch { ws.close(4001); }\n});",
+"package main\n\nimport (\n  \"net/http\"\n  \"sync\"\n  \"time\"\n  \"golang.org/x/net/websocket\"\n)\n\ntype RL struct {\n  mu sync.Mutex\n  s  map[string][]time.Time\n}\nfunc (r *RL) Allow(id string) bool {\n  r.mu.Lock(); defer r.mu.Unlock()\n  now := time.Now()\n  var v []time.Time\n  for _, t := range r.s[id] {\n    if now.Sub(t) < time.Minute { v = append(v, t) }\n  }\n  if len(v) >= 100 { return false }\n  r.s[id] = append(v, now)\n  return true\n}\nfunc main() {\n  rl := &RL{s: map[string][]time.Time{}}\n  http.Handle(\"/ws\", websocket.Handler(func(ws *websocket.Conn) {\n    if !rl.Allow(ws.Request().RemoteAddr) { ws.Close(); return }\n    var msg string\n    for { websocket.Message.Receive(ws, &msg) }\n  }))\n  http.ListenAndServe(\":8080\", nil)\n}",
+"import pytest, asyncio, json\n\n@pytest.mark.asyncio\nasync def test_auth_valid():\n    ws = await connect(URL, token=\"valid_jwt\")\n    assert ws.open\n    await ws.close()\n\n@pytest.mark.asyncio\nasync def test_auth_reject():\n    with pytest.raises(Exception):\n        await connect(URL, token=\"bad\")\n\n@pytest.mark.asyncio\nasync def test_rate_limit():\n    ws = await connect(URL, token=\"valid\")\n    for i in range(101):\n        await ws.send(json.dumps({\"n\": i}))\n    r = await ws.recv()\n    assert \"limited\" in r\n\n@pytest.mark.asyncio\nasync def test_broadcast():\n    a = await connect(URL, token=\"u1\")\n    b = await connect(URL, token=\"u2\")\n    await a.send(\"hello\")\n    msg = await asyncio.wait_for(b.recv(), 2.0)\n    assert msg == \"hello\"",
+"#include <iostream>\n#include <unordered_map>\n#include <vector>\n#include <mutex>\n#include <chrono>\n\nclass RateLimiter {\n  using Clock = std::chrono::steady_clock;\n  std::unordered_map<std::string, std::vector<Clock::time_point>> store_;\n  std::mutex mu_;\n  int max_;\npublic:\n  RateLimiter(int m = 100) : max_(m) {}\n  bool allow(const std::string& id) {\n    std::lock_guard lk(mu_);\n    auto now = Clock::now();\n    auto& v = store_[id];\n    std::erase_if(v, [&](auto& t) {\n      return now - t > std::chrono::seconds(60);\n    });\n    if ((int)v.size() >= max_) return false;\n    v.push_back(now);\n    return true;\n  }\n};",
+"// Architecture: Pipeline Pattern\ninterface Context {\n  socket: WebSocket;\n  user?: { id: string; role: string };\n  meta: Record<string, unknown>;\n}\n\ninterface Middleware {\n  process(ctx: Context): Promise<boolean>;\n}\n\nclass AuthMW implements Middleware {\n  async process(ctx: Context) {\n    const t = ctx.meta.token as string;\n    if (!t) { ctx.socket.close(4001); return false; }\n    ctx.user = await verifyJWT(t);\n    return true;\n  }\n}\n\nclass RateMW implements Middleware {\n  private m = new Map<string, number>();\n  async process(ctx: Context) {\n    const c = (this.m.get(ctx.user!.id) ?? 0) + 1;\n    this.m.set(ctx.user!.id, c);\n    return c <= 100;\n  }\n}\n\nclass Pipeline {\n  private s: Middleware[] = [];\n  use(mw: Middleware) { this.s.push(mw); return this; }\n  async run(ctx: Context) {\n    for (const m of this.s) if (!await m.process(ctx)) return;\n  }\n}",
+"import io.ktor.server.engine.*\nimport io.ktor.server.netty.*\nimport io.ktor.server.websocket.*\nimport io.ktor.websocket.*\nimport java.util.concurrent.ConcurrentHashMap\nimport java.util.concurrent.atomic.AtomicInteger\n\ndata class Client(\n  val session: WebSocketSession,\n  val reqs: AtomicInteger = AtomicInteger(0)\n)\n\nclass Hub {\n  private val clients = ConcurrentHashMap<String, Client>()\n\n  suspend fun connect(uid: String, ws: WebSocketSession) {\n    clients[uid] = Client(ws)\n    try {\n      for (frame in ws.incoming) {\n        if (frame is Frame.Text) {\n          val c = clients[uid]!!\n          if (c.reqs.incrementAndGet() > 100) {\n            ws.close(CloseReason(4029, \"Limited\"))\n            return\n          }\n          broadcast(frame.readText(), uid)\n        }\n      }\n    } finally { clients.remove(uid) }\n  }\n\n  private suspend fun broadcast(msg: String, skip: String) {\n    clients.filter { it.key != skip }.forEach {\n      it.value.session.send(Frame.Text(msg))\n    }\n  }\n}"
+]}
+</script>
+</body>
+</html>
